@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  role         String    @default("user")
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+  devices      Device[]
+  yearSheets   YearSheet[]
+  dayEntries   DayEntry[]
+  settings     Setting[]
+  changeLogs   ChangeLog[]
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String
+  sessionTokenHash String   @unique
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  userAgent        String?
+  ipAddress        String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Device {
+  id         String   @id @default(uuid())
+  userId     String
+  name       String?
+  platform   String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model YearSheet {
+  id                     String    @id @default(uuid())
+  userId                 String
+  year                   Int
+  createdAt              DateTime
+  updatedAt              DateTime
+  deletedAt              DateTime?
+  version                BigInt    @default(1)
+  lastModifiedByDeviceId String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+  @@index([userId, updatedAt])
+}
+
+model DayEntry {
+  id                     String   @id @default(uuid())
+  userId                 String
+  sheetYear              Int
+  date                   String   // YYYY-MM-DD
+  allocJson              Json
+  createdAt              DateTime
+  updatedAt              DateTime
+  deletedAt              DateTime?
+  version                BigInt   @default(1)
+  lastModifiedByDeviceId String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sheetYear, date])
+  @@index([userId, updatedAt])
+  @@index([userId, sheetYear])
+  @@index([userId, date])
+}
+
+model Setting {
+  id                     String   @id @default(uuid())
+  userId                 String
+  key                    String
+  valueJson              Json
+  createdAt              DateTime
+  updatedAt              DateTime
+  deletedAt              DateTime?
+  version                BigInt   @default(1)
+  lastModifiedByDeviceId String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, updatedAt])
+}
+
+model ChangeLog {
+  id         String   @id @default(uuid())
+  seq        BigInt   @default(autoincrement())
+  userId     String
+  entityType String
+  entityKey  String
+  operation  String
+  version    BigInt
+  changedAt  DateTime @default(now())
+  deviceId   String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([seq])
+  @@index([userId, seq])
+}
